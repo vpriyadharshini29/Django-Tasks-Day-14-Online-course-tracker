@@ -11,10 +11,9 @@ class Instructor(models.Model):
 
 class Course(models.Model):
     title = models.CharField(max_length=200)
-    description = models.TextField(blank=True)
-    instructor = models.ForeignKey(Instructor, on_delete=models.CASCADE, related_name="courses")
+    description = models.TextField(blank=True, null=True)
     total_lessons = models.PositiveIntegerField(default=0)
-    created_at = models.DateTimeField(auto_now_add=True)
+    instructor = models.ForeignKey(Instructor, related_name="courses", on_delete=models.CASCADE)
 
     def __str__(self):
         return self.title

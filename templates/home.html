@@ -1,82 +1,127 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <title>Online Course Tracker</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background: #f5f5f5;
-            margin: 0;
-            padding: 0;
-        }
-        header {
-            background: #2c3e50;
-            color: white;
-            padding: 20px;
-            text-align: center;
-        }
-        main {
-            margin: 50px auto;
-            max-width: 600px;
-            text-align: center;
-        }
-        a {
-            display: inline-block;
-            margin: 10px;
-            padding: 12px 20px;
-            background: #3498db;
-            color: white;
-            text-decoration: none;
-            border-radius: 6px;
-        }
-        a:hover {
-            background: #2980b9;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <title>Online Course Tracker</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    h1 { color: #2c3e50; }
+    form { margin: 20px 0; padding: 10px; border: 1px solid #ddd; border-radius: 6px; }
+    label { display: block; margin-top: 10px; }
+    input, textarea, select { width: 100%; padding: 6px; margin-top: 4px; }
+    button { margin-top: 10px; padding: 8px 12px; cursor: pointer; }
+    ul { padding-left: 20px; }
+  </style>
 </head>
 <body>
-    <h1>Welcome to Online Course Tracker</h1>
+  <h1>📚 Online Course Tracker</h1>
 
-    <h2>Create a New Course</h2>
-    <form method="post">
-        {% csrf_token %}
-        {{ form.as_p }}
-        <button type="submit">Add Course</button>
-    </form>
+  <!-- Instructor Section -->
+  <h2>Instructors</h2>
+  <form id="instructor-form">
+    <h3>Add Instructor</h3>
+    <label>Name:</label>
+    <input type="text" id="instructor-name" required>
+    <label>Email:</label>
+    <input type="email" id="instructor-email" required>
+    <button type="submit">Add Instructor</button>
+  </form>
+  <ul id="instructor-list"><li>Loading instructors...</li></ul>
 
-    <hr>
+  <!-- Course Section -->
+  <h2>Courses</h2>
+  <form id="course-form">
+    <h3>Add Course</h3>
+    <label>Title:</label>
+    <input type="text" id="course-title" required>
+    <label>Description:</label>
+    <textarea id="course-description"></textarea>
+    <label>Total Lessons:</label>
+    <input type="number" id="course-lessons" min="0" value="0" required>
+    <label>Instructor:</label>
+    <select id="course-instructor"></select>
+    <button type="submit">Add Course</button>
+  </form>
+  <ul id="course-list"><li>Loading courses...</li></ul>
 
-    <h2>Courses</h2>
-    {% if courses %}
-        <ul>
-            {% for course in courses %}
-                <li>
-                    <strong>{{ course.title }}</strong> 
-                    (Instructor: {{ course.instructor.name }}, Lessons: {{ course.total_lessons }})
-                </li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p>No courses available.</p>
-    {% endif %}
+  <script>
+    async function loadData() {
+      try {
+        // Fetch Instructors
+        let instructorRes = await fetch("/api/instructors/", {
+          method: "GET",
+          headers: { "Accept": "application/json" }
+        });
+        let instructors = await instructorRes.json();
 
-    <h2>Instructors</h2>
-    {% if instructors %}
-        <ul>
-            {% for instructor in instructors %}
-                <li>{{ instructor.name }}</li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p>No instructors available.</p>
-    {% endif %}
+        let instructorList = document.getElementById("instructor-list");
+        instructorList.innerHTML = "";
+        let instructorSelect = document.getElementById("course-instructor");
+        instructorSelect.innerHTML = "";
+        instructors.forEach(i => {
+          let li = document.createElement("li");
+          li.innerHTML = `<strong>${i.name}</strong> (${i.email})`;
+          instructorList.appendChild(li);
 
-    <h2>Quick Links</h2>
-    <ul>
-        <li><a href="/admin/">Go to Admin</a></li>
-        <li><a href="/api/courses/">Courses API</a></li>
-        <li><a href="/api/instructors/">Instructors API</a></li>
-    </ul>
+          let option = document.createElement("option");
+          option.value = i.id;
+          option.textContent = i.name;
+          instructorSelect.appendChild(option);
+        });
+
+        // Fetch Courses
+        let courseRes = await fetch("/api/courses/", {
+          method: "GET",
+          headers: { "Accept": "application/json" }
+        });
+        let courses = await courseRes.json();
+
+        let courseList = document.getElementById("course-list");
+        courseList.innerHTML = "";
+        courses.forEach(c => {
+          let li = document.createElement("li");
+          li.innerHTML = `<strong>${c.title}</strong> (Lessons: ${c.total_lessons}) - Instructor ID: ${c.instructor}`;
+          courseList.appendChild(li);
+        });
+
+      } catch (err) {
+        console.error("Error loading data:", err);
+      }
+    }
+
+    // Handle Instructor Form Submit
+    document.getElementById("instructor-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      let name = document.getElementById("instructor-name").value;
+      let email = document.getElementById("instructor-email").value;
+
+      await fetch("/api/instructors/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email })
+      });
+      e.target.reset();
+      loadData();
+    });
+
+    // Handle Course Form Submit
+    document.getElementById("course-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      let title = document.getElementById("course-title").value;
+      let description = document.getElementById("course-description").value;
+      let total_lessons = parseInt(document.getElementById("course-lessons").value);
+      let instructor = parseInt(document.getElementById("course-instructor").value);
+
+      await fetch("/api/courses/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title, description, total_lessons, instructor })
+      });
+      e.target.reset();
+      loadData();
+    });
+
+    window.onload = loadData;
+  </script>
 </body>
 </html>
